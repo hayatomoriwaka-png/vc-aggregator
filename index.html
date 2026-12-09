@@ -1,461 +1,1050 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VC滞在時間 集計ツール</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Meiryo, sans-serif;
-      background: #1e1f22;
-      color: #f2f3f5;
-      line-height: 1.5;
-    }
-    header {
-      background: #2b2d31;
-      border-bottom: 1px solid #3f4147;
-      padding: 16px 20px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-    }
-    h1 { margin: 0; font-size: 18px; }
-    .sub { font-size: 12px; color: #b5bac1; }
-    .btn {
-      background: #5865f2;
-      color: #fff;
-      border: none;
-      border-radius: 6px;
-      padding: 8px 14px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .btn:hover { background: #4752c4; }
-    .btn-sub {
-      background: #383a40;
-      color: #dbdee1;
-    }
-    .btn-sub:hover { background: #4e5058; }
-
-    main {
-      max-width: 1180px;
-      margin: 20px auto;
-      padding: 0 16px 40px;
-      display: grid;
-      grid-template-columns: 1fr 1.2fr;
-      gap: 18px;
-    }
-    @media (max-width: 860px) {
-      main { grid-template-columns: 1fr; }
-    }
-
-    .card {
-      background: #2b2d31;
-      border: 1px solid #3f4147;
-      border-radius: 10px;
-      padding: 16px;
-    }
-    .card h2 {
-      margin: 0 0 10px;
-      font-size: 15px;
-    }
-    textarea {
-      width: 100%;
-      height: 360px;
-      background: #1e1f22;
-      color: #f2f3f5;
-      border: 1px solid #3f4147;
-      border-radius: 8px;
-      padding: 12px;
-      font-size: 13px;
-      font-family: Consolas, monospace;
-      resize: vertical;
-    }
-    .actions {
-      margin-top: 10px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .filters {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 14px;
-      align-items: center;
-    }
-    select {
-      background: #1e1f22;
-      color: #f2f3f5;
-      border: 1px solid #3f4147;
-      border-radius: 6px;
-      padding: 6px 10px;
-      font-size: 13px;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 14px;
-    }
-    th, td {
-      text-align: left;
-      padding: 10px 8px;
-      border-bottom: 1px solid #383a40;
-    }
-    th { color: #b5bac1; font-size: 12px; }
-    .time-badge {
-      font-weight: 700;
-      color: #23a55a;
-      font-variant-numeric: tabular-nums;
-    }
-    .warn {
-      margin-top: 12px;
-      background: #3b3322;
-      border: 1px solid #a17d28;
-      color: #f5d68a;
-      border-radius: 8px;
-      padding: 10px 12px;
-      font-size: 12px;
-    }
-    .empty {
-      color: #949ba4;
-      text-align: center;
-      padding: 36px 12px;
-      font-size: 14px;
-    }
-    .toast {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      background: #23a55a;
-      color: #fff;
-      padding: 10px 16px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s;
-    }
-    .toast.show { opacity: 1; }
-  </style>
-</head>
-<body>
-  <header>
-    <div>
-      <h1>VC滞在時間 集計ツール</h1>
-      <div class="sub">VCManagerのログを貼るだけで、誰がどれくらい通話にいたか計算します</div>
-    </div>
-    <button class="btn" id="copyResultBtn">Discord用に結果をコピー</button>
-  </header>
-
-  <main>
-    <section class="card">
-      <h2>1. ログを貼り付け</h2>
-      <textarea id="logInput" placeholder="[2026/07/14 21:36] VCManager#5421
-ぐさばーんS が メイン通話 に参加しました！ 2026年7月14日 21:36:37"></textarea>
-      <div class="actions">
-        <button class="btn" id="calcBtn">集計する</button>
-        <button class="btn btn-sub" id="sampleBtn">サンプルを入れる</button>
-        <button class="btn btn-sub" id="clearBtn">クリア</button>
-      </div>
-      <div class="sub" style="margin-top:8px;">
-        ※退出ログがない人（通話中のままなど）は、最後のログ時刻までいたとして計算します。
-      </div>
-    </section>
-
-    <section class="card">
-      <h2>2. 集計結果</h2>
-      <div class="filters">
-        <label class="sub">日付：</label>
-        <select id="dateFilter">
-          <option value="ALL">全期間</option>
-        </select>
-
-        <label class="sub">チャンネル：</label>
-        <select id="channelFilter">
-          <option value="ALL">すべて</option>
-        </select>
-      </div>
-
-      <div id="resultArea"></div>
-    </section>
-  </main>
-
-  <div class="toast" id="toast">コピーしました！</div>
+  <title>VCManager 通話時間集計ダッシュボード</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
   <script>
-    const SAMPLE_LOG = `[2026/07/14 21:36] VCManager#5421
-ぐさばーんS が メイン通話 に参加しました！ 2026年7月14日 21:36:37
-
-[2026/07/14 21:37] VCManager#5421
-西ノ宮宗以 が メイン通話 に参加しました！ 2026年7月14日 21:37:11
-
-[2026/07/14 21:39] VCManager#5421
-らもえら が メイン通話 に参加しました！ 2026年7月14日 21:39:15
-
-[2026/07/14 21:39] VCManager#5421
-Aoi が メイン通話 に参加しました！ 2026年7月14日 21:39:35
-
-[2026/07/14 21:52] VCManager#5421
-Aoi が メイン通話 から退出しました。 2026年7月14日 21:52:52
-
-[2026/07/14 22:33] VCManager#5421
-らもえら が メイン通話 から退出しました。 2026年7月14日 22:33:25
-
-[2026/07/14 22:33] VCManager#5421
-ぐさばーんS が メイン通話 から退出しました。 2026年7月14日 22:33:27
-
-[2026/07/14 22:33] VCManager#5421
-西ノ宮宗以 が メイン通話 から退出しました。 2026年7月14日 22:33:49
-
-[2026/07/15 18:10] VCManager#5421
-Aoi が メイン通話 に参加しました！ 2026年7月15日 18:10:34
-
-[2026/07/15 18:10] VCManager#5421
-okka が メイン通話 に参加しました！ 2026年7月15日 18:10:41
-
-[2026/07/15 18:10] VCManager#5421
-okka が メイン通話 から退出しました。 2026年7月15日 18:10:43
-
-[2026/07/15 18:10] VCManager#5421
-okka が メイン通話 に参加しました！ 2026年7月15日 18:10:44
-
-[2026/07/15 18:10] VCManager#5421
-okka が メイン通話 から退出しました。 2026年7月15日 18:10:45
-
-[2026/07/15 18:10] VCManager#5421
-okka が メイン通話 に参加しました！ 2026年7月15日 18:10:46`;
-
-    const logInput = document.getElementById("logInput");
-    const dateFilter = document.getElementById("dateFilter");
-    const channelFilter = document.getElementById("channelFilter");
-    const resultArea = document.getElementById("resultArea");
-
-    let allEvents = [];
-    let latestDiscordText = "";
-
-    function showToast(msg = "コピーしました！") {
-      const t = document.getElementById("toast");
-      t.textContent = msg;
-      t.classList.add("show");
-      setTimeout(() => t.classList.remove("show"), 1800);
-    }
-
-    // 「2026年7月14日 21:36:37」または「2026年12月9日 水曜日 22:52」をDateに変換
-    function parseTimestamp(str) {
-      const m = str.match(/(\d{4})年(\d{1,2})月(\d{1,2})日(?:\s*[^\d\s]+)?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/);
-      if (!m) return null;
-      return new Date(
-        Number(m[1]),
-        Number(m[2]) - 1,
-        Number(m[3]),
-        Number(m[4]),
-        Number(m[5]),
-        Number(m[6] || 0)
-      );
-    }
-
-    function formatDateKey(d) {
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      return `${y}/${m}/${day}`;
-    }
-
-    function formatDuration(ms) {
-      const totalSec = Math.max(0, Math.floor(ms / 1000));
-      const h = Math.floor(totalSec / 3600);
-      const m = Math.floor((totalSec % 3600) / 60);
-      const s = totalSec % 60;
-      if (h > 0) return `${h}時間${m}分${s}秒`;
-      if (m > 0) return `${m}分${s}秒`;
-      return `${s}秒`;
-    }
-
-    function parseLogs(text) {
-      const lines = text.split(/\r?\n/);
-      const events = [];
-
-      for (const rawLine of lines) {
-        const line = rawLine.trim();
-        if (!line) continue;
-        // [2026/07/14 21:36] VCManager#5421 などのヘッダーはスキップ
-        if (/^\[?\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}/.test(line) && !line.includes("しました")) continue;
-
-        // 参加: 「〇〇 が △△ に参加しました！ 2026年7月14日 21:36:37」
-        let m = line.match(/^(.+?)\s+が\s+(.+?)\s+に参加しました[！!.]?\s*(.*)$/);
-        if (m) {
-          const time = parseTimestamp(m[3] || line);
-          if (time) {
-            events.push({ user: m[1].trim(), channel: m[2].trim(), type: "join", time });
-          }
-          continue;
-        }
-
-        // 退出: 「〇〇 が △△ から退出しました。 2026年7月14日 21:36:37」
-        m = line.match(/^(.+?)\s+が\s+(.+?)\s+から退出しました[。.!！]?\s*(.*)$/);
-        if (m) {
-          const time = parseTimestamp(m[3] || line);
-          if (time) {
-            events.push({ user: m[1].trim(), channel: m[2].trim(), type: "leave", time });
-          }
-          continue;
-        }
-
-        // 移動: 「〇〇 が △△ から □□ に移動しました。 ...」
-        m = line.match(/^(.+?)\s+が\s+(.+?)\s+から\s+(.+?)\s+に移動しました[。.!！]?\s*(.*)$/);
-        if (m) {
-          const time = parseTimestamp(m[4] || line);
-          if (time) {
-            events.push({ user: m[1].trim(), channel: m[2].trim(), type: "leave", time });
-            events.push({ user: m[1].trim(), channel: m[3].trim(), type: "join", time });
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+          },
+          colors: {
+            discord: {
+              bg: '#1e1f22',
+              sidebar: '#2b2d31',
+              main: '#313338',
+              card: '#2b2d31',
+              hover: '#35373c',
+              input: '#1e1f22',
+              blurple: '#5865F2',
+              blurpleHover: '#4752C4',
+              green: '#23a55a',
+              yellow: '#f0b232',
+              red: '#f23f43',
+              text: '#f2f3f5',
+              muted: '#949ba4',
+              border: '#3f4147'
+            }
           }
         }
       }
+    };
+  </script>
 
-      events.sort((a, b) => a.time - b.time);
+  <style>
+    /* カスタムスクロールバー */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #1e1f22;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #3f4147;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #5865F2;
+    }
+
+    /* マイクロアニメーション */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+
+    /* トースト通知 */
+    .toast-enter {
+      transform: translateY(100%);
+      opacity: 0;
+    }
+    .toast-active {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body class="bg-discord-bg text-discord-text font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- ヘッダー -->
+  <header class="bg-discord-sidebar border-b border-discord-border sticky top-0 z-30 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-discord-blurple flex items-center justify-center shadow-lg shadow-discord-blurple/30">
+          <i class="fa-solid fa-headset text-white text-lg"></i>
+        </div>
+        <div>
+          <div class="flex items-center space-x-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">VCManager 通話時間集計</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-discord-blurple/20 text-discord-blurple border border-discord-blurple/30">
+              APP
+            </span>
+          </div>
+          <p class="text-xs text-discord-muted hidden sm:block">Discordの入退室ログを貼り付けるだけで滞在時間を自動計算</p>
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-2">
+        <button id="copySummaryBtn" onclick="copyDiscordSummary()" disabled
+          class="inline-flex items-center px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-discord-green hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed text-white transition-all shadow-sm active:scale-95">
+          <i class="fa-regular fa-copy mr-1.5"></i>
+          <span>Discord用に結果をコピー</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- 左カラム：ログ入力 ＆ 詳細オプション -->
+      <div class="lg:col-span-5 space-y-5">
+        <!-- ログ貼り付けカード -->
+        <section class="bg-discord-main rounded-xl border border-discord-border p-4 sm:p-5 shadow-lg">
+          <div class="flex items-center justify-between mb-3">
+            <label for="logInput" class="text-sm font-bold text-white flex items-center">
+              <i class="fa-solid fa-paste text-discord-blurple mr-2"></i>
+              VCManager ログ貼り付け
+            </label>
+            <div class="flex items-center space-x-2">
+              <button type="button" onclick="insertSampleLog()"
+                class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-discord-hover hover:bg-discord-blurple text-discord-text hover:text-white border border-discord-border transition-colors">
+                <i class="fa-solid fa-flask mr-1"></i>サンプル入力
+              </button>
+              <button type="button" onclick="clearLog()"
+                class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-discord-hover hover:bg-discord-red text-discord-muted hover:text-white border border-discord-border transition-colors">
+                <i class="fa-solid fa-trash-can mr-1"></i>クリア
+              </button>
+            </div>
+          </div>
+
+          <textarea id="logInput" rows="11"
+            placeholder="DiscordのVCManagerチャンネルからコピーしたテキストをここにそのまま貼り付けてください...&#10;&#10;例：&#10;JJ Souza が メイン通話 に参加しました！ 2026年12月9日 水曜日 22:52&#10;JJ Souza が メイン通話 から退出しました。 2026年12月9日 水曜日 22:54"
+            class="w-full bg-discord-input text-discord-text placeholder-discord-muted/60 text-xs sm:text-sm rounded-lg p-3.5 border border-discord-border focus:outline-none focus:border-discord-blurple focus:ring-1 focus:ring-discord-blurple transition-all font-mono leading-relaxed resize-y"></textarea>
+
+          <div class="mt-3 flex items-center justify-between text-xs text-discord-muted">
+            <span id="parseStatusText">ログを貼り付けると自動で集計されます</span>
+            <span id="detectedEventsCount" class="font-semibold text-discord-blurple">0 件のイベント</span>
+          </div>
+        </section>
+
+        <!-- 境界ケース（通話中・範囲前入室）の計算オプション -->
+        <section class="bg-discord-main rounded-xl border border-discord-border p-4 sm:p-5 shadow-lg space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-white flex items-center">
+              <i class="fa-solid fa-sliders text-discord-blurple mr-2"></i>
+              境界データの補完オプション
+            </h2>
+            <span class="text-[11px] text-discord-muted">途中参加・通話中の扱い</span>
+          </div>
+
+          <!-- 退出ログがない（現在も通話中）場合の扱い -->
+          <div class="bg-discord-card rounded-lg p-3.5 border border-discord-border space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="text-xs font-semibold text-white">退出ログがないセッション（現在通話中）</p>
+                <p class="text-[11px] text-discord-muted mt-0.5">参加後に退出ログがない場合、終了基準時刻までを滞在時間に加算します</p>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-0.5">
+                <input type="checkbox" id="includeOngoingToggle" class="sr-only peer" checked onchange="processLogs()">
+                <div class="w-9 h-5 bg-discord-input peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-discord-blurple"></div>
+              </label>
+            </div>
+
+            <div id="endCutoffWrapper" class="pt-1 flex flex-col sm:flex-row sm:items-center gap-2">
+              <select id="endCutoffMode" onchange="toggleCustomEndInput(); processLogs();"
+                class="bg-discord-input text-xs text-discord-text rounded-lg px-2.5 py-2 border border-discord-border focus:outline-none focus:border-discord-blurple flex-1">
+                <option value="latest_log">ログ内の最新時刻までで計算</option>
+                <option value="now">現在時刻までで計算</option>
+                <option value="custom">指定した時刻までで計算</option>
+              </select>
+              <input type="datetime-local" id="customEndTime" onchange="processLogs()"
+                class="hidden bg-discord-input text-xs text-discord-text rounded-lg px-2.5 py-1.5 border border-discord-border focus:outline-none focus:border-discord-blurple" />
+            </div>
+          </div>
+
+          <!-- 参加ログがない（範囲前から通話中）場合の扱い -->
+          <div class="bg-discord-card rounded-lg p-3.5 border border-discord-border space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="text-xs font-semibold text-white">入室ログがない退出（コピー範囲前から通話中）</p>
+                <p class="text-[11px] text-discord-muted mt-0.5">有効にすると開始基準時刻から退出時刻までを滞在時間に加算します</p>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-0.5">
+                <input type="checkbox" id="includeOrphanLeaveToggle" class="sr-only peer" onchange="processLogs()">
+                <div class="w-9 h-5 bg-discord-input peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-discord-blurple"></div>
+              </label>
+            </div>
+
+            <div id="startCutoffWrapper" class="hidden pt-1 flex flex-col sm:flex-row sm:items-center gap-2">
+              <select id="startCutoffMode" onchange="toggleCustomStartInput(); processLogs();"
+                class="bg-discord-input text-xs text-discord-text rounded-lg px-2.5 py-2 border border-discord-border focus:outline-none focus:border-discord-blurple flex-1">
+                <option value="earliest_log">ログ内の最古時刻から計算</option>
+                <option value="day_start">該当日の 00:00 から計算</option>
+                <option value="custom">指定した時刻から計算</option>
+              </select>
+              <input type="datetime-local" id="customStartTime" onchange="processLogs()"
+                class="hidden bg-discord-input text-xs text-discord-text rounded-lg px-2.5 py-1.5 border border-discord-border focus:outline-none focus:border-discord-blurple" />
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- 右カラム：集計ダッシュボード -->
+      <div class="lg:col-span-7 space-y-5">
+
+        <!-- フィルターバー（日付・チャンネル・検索） -->
+        <section class="bg-discord-main rounded-xl border border-discord-border p-4 shadow-lg">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <!-- 日付フィルター -->
+            <div class="flex items-center space-x-2 overflow-x-auto pb-1 sm:pb-0" id="dateFilterPills">
+              <span class="text-xs font-semibold text-discord-muted shrink-0"><i class="fa-regular fa-calendar mr-1"></i>日付:</span>
+              <button onclick="setDateFilter('ALL')" data-date="ALL"
+                class="date-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-discord-blurple text-white shrink-0 transition-all">
+                すべての日付
+              </button>
+            </div>
+
+            <!-- チャンネル絞り込み -->
+            <div class="flex items-center space-x-2 shrink-0">
+              <i class="fa-solid fa-volume-high text-discord-muted text-xs"></i>
+              <select id="channelFilter" onchange="processLogs()"
+                class="bg-discord-input text-xs text-discord-text rounded-lg px-3 py-1.5 border border-discord-border focus:outline-none focus:border-discord-blurple">
+                <option value="ALL">すべてのチャンネル</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <!-- サマリーKPIカード -->
+        <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-discord-main rounded-xl border border-discord-border p-4 shadow">
+            <div class="flex items-center justify-between text-discord-muted text-xs mb-1">
+              <span>合計通話時間</span>
+              <i class="fa-regular fa-clock text-discord-blurple"></i>
+            </div>
+            <div id="kpiTotalTime" class="text-lg sm:text-xl font-bold text-white tracking-tight">0分</div>
+            <div id="kpiTotalMinutesSub" class="text-[11px] text-discord-muted mt-0.5">累計 0 分</div>
+          </div>
+
+          <div class="bg-discord-main rounded-xl border border-discord-border p-4 shadow">
+            <div class="flex items-center justify-between text-discord-muted text-xs mb-1">
+              <span>参加メンバー</span>
+              <i class="fa-solid fa-users text-discord-green"></i>
+            </div>
+            <div id="kpiUserCount" class="text-lg sm:text-xl font-bold text-white tracking-tight">0人</div>
+            <div class="text-[11px] text-discord-muted mt-0.5">アクティブ人数</div>
+          </div>
+
+          <div class="bg-discord-main rounded-xl border border-discord-border p-4 shadow">
+            <div class="flex items-center justify-between text-discord-muted text-xs mb-1">
+              <span>最長滞在</span>
+              <i class="fa-solid fa-crown text-discord-yellow"></i>
+            </div>
+            <div id="kpiTopUser" class="text-sm sm:text-base font-bold text-white truncate">-</div>
+            <div id="kpiTopUserTime" class="text-[11px] text-discord-yellow font-medium mt-0.5">-</div>
+          </div>
+
+          <div class="bg-discord-main rounded-xl border border-discord-border p-4 shadow">
+            <div class="flex items-center justify-between text-discord-muted text-xs mb-1">
+              <span>総入室回数</span>
+              <i class="fa-solid fa-right-to-bracket text-indigo-400"></i>
+            </div>
+            <div id="kpiSessionCount" class="text-lg sm:text-xl font-bold text-white tracking-tight">0回</div>
+            <div class="text-[11px] text-discord-muted mt-0.5">セッション合計</div>
+          </div>
+        </section>
+
+        <!-- ランキング・滞在時間一覧 -->
+        <section class="bg-discord-main rounded-xl border border-discord-border shadow-lg overflow-hidden">
+          <div class="px-4 sm:px-5 py-3.5 border-b border-discord-border flex items-center justify-between">
+            <h2 class="text-sm font-bold text-white flex items-center">
+              <i class="fa-solid fa-ranking-star text-discord-yellow mr-2"></i>
+              メンバー別 滞在時間ランキング
+            </h2>
+            <span class="text-[11px] text-discord-muted">クリックで入退室詳細を表示</span>
+          </div>
+
+          <!-- 空状態 -->
+          <div id="emptyState" class="p-10 text-center space-y-3">
+            <div class="w-14 h-14 rounded-full bg-discord-card mx-auto flex items-center justify-center text-discord-muted text-2xl">
+              <i class="fa-brands fa-discord"></i>
+            </div>
+            <h3 class="text-sm font-bold text-white">集計データがありません</h3>
+            <p class="text-xs text-discord-muted max-w-md mx-auto leading-relaxed">
+              左側の入力欄にDiscordのVCManagerログを貼り付けるか、「サンプル入力」ボタンを押して動作をお試しください。
+            </p>
+          </div>
+
+          <!-- ランキングリスト -->
+          <div id="leaderboardList" class="divide-y divide-discord-border hidden">
+            <!-- JSで動的生成 -->
+          </div>
+        </section>
+
+        <!-- 注意ログ（入室ログなし・通話中などの補足情報） -->
+        <section id="warningSection" class="hidden bg-discord-main rounded-xl border border-discord-yellow/40 p-4 sm:p-5 shadow-lg space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs sm:text-sm font-bold text-discord-yellow flex items-center">
+              <i class="fa-solid fa-triangle-exclamation mr-2"></i>
+              未完了・注意ログの確認
+            </h3>
+            <span id="warningCountBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-discord-yellow/20 text-discord-yellow">0件</span>
+          </div>
+          <p class="text-xs text-discord-muted leading-relaxed">
+            コピーした範囲より前に入室していたメンバーや、まだ退出していないセッションが検出されました。左側の「境界データの補完オプション」から計算方法を選択できます。
+          </p>
+          <div id="warningList" class="space-y-2 max-h-48 overflow-y-auto pr-1">
+            <!-- JSで動的生成 -->
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- 詳細モーダル（メンバーの入退室タイムライン） -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4" onclick="closeModalOnBackdrop(event)">
+    <div class="bg-discord-main border border-discord-border rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden animate-fade-in">
+      <div class="px-5 py-4 bg-discord-sidebar border-b border-discord-border flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+          <div id="modalAvatar" class="w-9 h-9 rounded-full flex items-center justify-center font-bold text-white text-sm"></div>
+          <div>
+            <h3 id="modalUserName" class="text-base font-bold text-white">ユーザー名</h3>
+            <p id="modalUserSummary" class="text-xs text-discord-muted">合計 0時間 0分 / 0回入室</p>
+          </div>
+        </div>
+        <button onclick="closeDetailModal()" class="w-8 h-8 rounded-lg hover:bg-discord-hover text-discord-muted hover:text-white flex items-center justify-center transition-colors">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="modalTimelineBody" class="p-5 max-h-[60vh] overflow-y-auto space-y-3">
+        <!-- JSで動的生成 -->
+      </div>
+      <div class="px-5 py-3 bg-discord-sidebar border-t border-discord-border flex justify-end">
+        <button onclick="closeDetailModal()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-discord-blurple hover:bg-discord-blurpleHover text-white transition-colors">
+          閉じる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 bg-discord-green text-white px-4 py-3 rounded-xl shadow-xl flex items-center space-x-2.5 text-xs sm:text-sm font-semibold transition-all duration-300 toast-enter pointer-events-none">
+    <i class="fa-solid fa-circle-check text-base"></i>
+    <span id="toastMessage">コピーしました！</span>
+  </div>
+
+  <script>
+    // ==========================================
+    // 状態管理
+    // ==========================================
+    let selectedDateFilter = 'ALL';
+    let lastAggregatedUsers = [];
+    let lastSummaryMetadata = null;
+
+    // ユーザーのサンプルデータ（提示されたログ＋動作確認しやすい複数セッション）
+    const SAMPLE_LOG = `VCManager
+アプリ
+ — 
+昨日 22:52
+JJ Souza が メイン通話 に参加しました！ 2026年12月9日 水曜日 22:52
+
+Silva Santos Jr. が メイン通話 から退出しました。 2026年12月9日 水曜日 22:52
+
+JJ Souza が メイン通話 から退出しました。 2026年12月9日 水曜日 22:54
+
+獅子王司 が メイン通話 から退出しました。 2026年12月9日 水曜日 22:55
+
+石神千空 が メイン通話 から退出しました。 2026年12月9日 水曜日 22:55
+
+VCManager
+アプリ
+ — 
+今日 19:10
+石神千空 が メイン通話 に参加しました！ 2026年12月10日 木曜日 19:10
+獅子王司 が メイン通話 に参加しました！ 2026年12月10日 木曜日 19:25
+JJ Souza が 作業部屋 に参加しました！ 2026年12月10日 木曜日 19:40
+獅子王司 が メイン通話 から 作業部屋 に移動しました。 2026年12月10日 木曜日 20:15
+Silva Santos Jr. が メイン通話 に参加しました！ 2026年12月10日 木曜日 20:30
+JJ Souza が 作業部屋 から退出しました。 2026年12月10日 木曜日 21:05
+石神千空 が メイン通話 から退出しました。 2026年12月10日 木曜日 21:30
+獅子王司 が 作業部屋 から退出しました。 2026年12月10日 木曜日 21:45
+Silva Santos Jr. が メイン通話 から退出しました。 2026年12月10日 木曜日 22:10`;
+
+    // ==========================================
+    // 初期化 ＆ イベントリスナー
+    // ==========================================
+    document.addEventListener('DOMContentLoaded', () => {
+      const logInput = document.getElementById('logInput');
+      logInput.addEventListener('input', () => {
+        selectedDateFilter = 'ALL';
+        processLogs();
+      });
+
+      // トグル連動UI制御
+      document.getElementById('includeOngoingToggle').addEventListener('change', (e) => {
+        document.getElementById('endCutoffWrapper').classList.toggle('hidden', !e.target.checked);
+      });
+      document.getElementById('includeOrphanLeaveToggle').addEventListener('change', (e) => {
+        document.getElementById('startCutoffWrapper').classList.toggle('hidden', !e.target.checked);
+      });
+    });
+
+    function toggleCustomEndInput() {
+      const mode = document.getElementById('endCutoffMode').value;
+      document.getElementById('customEndTime').classList.toggle('hidden', mode !== 'custom');
+    }
+
+    function toggleCustomStartInput() {
+      const mode = document.getElementById('startCutoffMode').value;
+      document.getElementById('customStartTime').classList.toggle('hidden', mode !== 'custom');
+    }
+
+    function insertSampleLog() {
+      const logInput = document.getElementById('logInput');
+      logInput.value = SAMPLE_LOG;
+      selectedDateFilter = 'ALL';
+      processLogs();
+      showToast('サンプルログを入力しました');
+    }
+
+    function clearLog() {
+      document.getElementById('logInput').value = '';
+      selectedDateFilter = 'ALL';
+      processLogs();
+      showToast('入力をクリアしました');
+    }
+
+    // ==========================================
+    // ログ解析（パース）ロジック
+    // ==========================================
+    function parseVCManagerLogs(rawText) {
+      const lines = rawText.split(/\r?\n/);
+      const events = [];
+
+      // パターン1: 参加
+      // 例: JJ Souza が メイン通話 に参加しました！ 2026年12月9日 水曜日 22:52
+      const joinRegex = /^(.+?)\s+が\s+(.+?)\s+に参加しました！\s+(\d{4})年(\d{1,2})月(\d{1,2})日\s+.+?\s+(\d{1,2}):(\d{2})/;
+
+      // パターン2: 退出
+      // 例: Silva Santos Jr. が メイン通話 から退出しました。 2026年12月9日 水曜日 22:52
+      const leaveRegex = /^(.+?)\s+が\s+(.+?)\s+から退出しました。\s+(\d{4})年(\d{1,2})月(\d{1,2})日\s+.+?\s+(\d{1,2}):(\d{2})/;
+
+      // パターン3: チャンネル移動
+      // 例: 獅子王司 が メイン通話 から 作業部屋 に移動しました。 2026年12月10日 木曜日 20:15
+      const moveRegex = /^(.+?)\s+が\s+(.+?)\s+から\s+(.+?)\s+に移動しました。\s+(\d{4})年(\d{1,2})月(\d{1,2})日\s+.+?\s+(\d{1,2}):(\d{2})/;
+
+      lines.forEach((rawLine, index) => {
+        const line = rawLine.trim();
+        if (!line) return;
+
+        let match;
+        if ((match = line.match(joinRegex))) {
+          const [, user, channel, y, m, d, hh, mm] = match;
+          const dateObj = new Date(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), 0);
+          events.push({
+            type: 'JOIN',
+            user: user.trim(),
+            channel: channel.trim(),
+            timestamp: dateObj,
+            dateKey: formatDateKey(dateObj),
+            timeStr: formatTimeStr(dateObj),
+            lineIndex: index
+          });
+        } else if ((match = line.match(leaveRegex))) {
+          const [, user, channel, y, m, d, hh, mm] = match;
+          const dateObj = new Date(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), 0);
+          events.push({
+            type: 'LEAVE',
+            user: user.trim(),
+            channel: channel.trim(),
+            timestamp: dateObj,
+            dateKey: formatDateKey(dateObj),
+            timeStr: formatTimeStr(dateObj),
+            lineIndex: index
+          });
+        } else if ((match = line.match(moveRegex))) {
+          const [, user, fromChannel, toChannel, y, m, d, hh, mm] = match;
+          const dateObj = new Date(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), 0);
+          const dateKey = formatDateKey(dateObj);
+          const timeStr = formatTimeStr(dateObj);
+
+          // 移動は「旧チャンネル退出」＋「新チャンネル参加」として処理
+          events.push({
+            type: 'LEAVE',
+            user: user.trim(),
+            channel: fromChannel.trim(),
+            timestamp: dateObj,
+            dateKey,
+            timeStr,
+            isMove: true,
+            lineIndex: index
+          });
+          events.push({
+            type: 'JOIN',
+            user: user.trim(),
+            channel: toChannel.trim(),
+            timestamp: dateObj,
+            dateKey,
+            timeStr,
+            isMove: true,
+            lineIndex: index + 0.1
+          });
+        }
+      });
+
+      // 時系列順（同じ時刻なら元の行順）にソート
+      events.sort((a, b) => {
+        const diff = a.timestamp - b.timestamp;
+        return diff !== 0 ? diff : a.lineIndex - b.lineIndex;
+      });
+
       return events;
     }
 
-    function updateFilterOptions(events) {
-      const prevDate = dateFilter.value;
-      const prevCh = channelFilter.value;
+    // ==========================================
+    // 集計・セッション構築エンジン
+    // ==========================================
+    function processLogs() {
+      const rawText = document.getElementById('logInput').value;
+      const allEvents = parseVCManagerLogs(rawText);
 
-      const dates = [...new Set(events.map(e => formatDateKey(e.time)))];
-      const channels = [...new Set(events.map(e => e.channel))];
+      document.getElementById('detectedEventsCount').textContent = `${allEvents.length} 件のイベント`;
 
-      dateFilter.innerHTML = `<option value="ALL">全期間</option>` +
-        dates.map(d => `<option value="${d}">${d}</option>`).join("");
+      if (allEvents.length === 0) {
+        document.getElementById('parseStatusText').textContent = rawText.trim()
+          ? '有効なVCManagerログが見つかりませんでした'
+          : 'ログを貼り付けると自動で集計されます';
+        renderEmptyState();
+        updateFilterControls([], []);
+        return;
+      }
 
-      channelFilter.innerHTML = `<option value="ALL">すべて</option>` +
-        channels.map(c => `<option value="${c}">${c}</option>`).join("");
+      document.getElementById('parseStatusText').textContent = '解析完了・リアルタイム集計中';
 
-      if (dates.includes(prevDate)) dateFilter.value = prevDate;
-      if (channels.includes(prevCh)) channelFilter.value = prevCh;
-    }
+      // 利用可能な日付とチャンネルを抽出してUI更新
+      const uniqueDates = [...new Set(allEvents.map(e => e.dateKey))];
+      const uniqueChannels = [...new Set(allEvents.map(e => e.channel))];
+      updateFilterControls(uniqueDates, uniqueChannels);
 
-    function render() {
-      allEvents = parseLogs(logInput.value);
-      updateFilterOptions(allEvents);
-
-      const selectedDate = dateFilter.value;
-      const selectedCh = channelFilter.value;
-
-      const filtered = allEvents.filter(e => {
-        const okDate = selectedDate === "ALL" || formatDateKey(e.time) === selectedDate;
-        const okCh = selectedCh === "ALL" || e.channel === selectedCh;
-        return okDate && okCh;
+      // フィルター適用
+      const selectedChannel = document.getElementById('channelFilter').value;
+      const filteredEvents = allEvents.filter(ev => {
+        const dateMatch = selectedDateFilter === 'ALL' || ev.dateKey === selectedDateFilter;
+        const channelMatch = selectedChannel === 'ALL' || ev.channel === selectedChannel;
+        return dateMatch && channelMatch;
       });
 
-      if (filtered.length === 0) {
-        latestDiscordText = "";
-        resultArea.innerHTML = `<div class="empty">集計できるログがありません。左にログを貼って「集計する」を押してください。</div>`;
+      if (filteredEvents.length === 0) {
+        renderEmptyState();
         return;
       }
 
-      const lastTime = filtered[filtered.length - 1].time;
-      const activeJoin = new Map(); // `${user}__${channel}` -> Date
-      const totals = new Map();     // user -> ms
-      const unclosedUsers = new Set();
+      // 基準時刻の取得
+      const earliestTimestamp = filteredEvents[0].timestamp;
+      const latestTimestamp = filteredEvents[filteredEvents.length - 1].timestamp;
 
-      for (const ev of filtered) {
-        const key = `${ev.user}__${ev.channel}`;
-        if (!totals.has(ev.user)) totals.set(ev.user, 0);
+      const includeOngoing = document.getElementById('includeOngoingToggle').checked;
+      const endCutoffMode = document.getElementById('endCutoffMode').value;
+      let endCutoffTime = latestTimestamp;
+      if (endCutoffMode === 'now') {
+        endCutoffTime = new Date();
+      } else if (endCutoffMode === 'custom') {
+        const customVal = document.getElementById('customEndTime').value;
+        if (customVal) endCutoffTime = new Date(customVal);
+      }
 
-        if (ev.type === "join") {
-          activeJoin.set(key, ev.time);
-        } else if (ev.type === "leave") {
-          if (activeJoin.has(key)) {
-            const start = activeJoin.get(key);
-            totals.set(ev.user, totals.get(ev.user) + Math.max(0, ev.time - start));
-            activeJoin.delete(key);
+      const includeOrphanLeave = document.getElementById('includeOrphanLeaveToggle').checked;
+      const startCutoffMode = document.getElementById('startCutoffMode').value;
+      let startCutoffTime = earliestTimestamp;
+      if (startCutoffMode === 'day_start') {
+        startCutoffTime = new Date(earliestTimestamp.getFullYear(), earliestTimestamp.getMonth(), earliestTimestamp.getDate(), 0, 0, 0);
+      } else if (startCutoffMode === 'custom') {
+        const customVal = document.getElementById('customStartTime').value;
+        if (customVal) startCutoffTime = new Date(customVal);
+      }
+
+      // ユーザーごとにセッションを構築
+      const userMap = new Map();
+      const warnings = [];
+
+      const getUserRecord = (userName) => {
+        if (!userMap.has(userName)) {
+          userMap.set(userName, {
+            name: userName,
+            totalMinutes: 0,
+            joinCount: 0,
+            sessions: [],
+            openSession: null
+          });
+        }
+        return userMap.get(userName);
+      };
+
+      filteredEvents.forEach(ev => {
+        const record = getUserRecord(ev.user);
+
+        if (ev.type === 'JOIN') {
+          // 既に未終了のセッションがある場合は一旦閉じる
+          if (record.openSession) {
+            const mins = Math.max(0, Math.round((ev.timestamp - record.openSession.start) / 60000));
+            record.sessions.push({
+              channel: record.openSession.channel,
+              start: record.openSession.start,
+              end: ev.timestamp,
+              minutes: mins,
+              status: 'auto_closed'
+            });
+            record.totalMinutes += mins;
+          }
+          record.openSession = {
+            channel: ev.channel,
+            start: ev.timestamp
+          };
+          record.joinCount += 1;
+
+        } else if (ev.type === 'LEAVE') {
+          if (record.openSession) {
+            const mins = Math.max(0, Math.round((ev.timestamp - record.openSession.start) / 60000));
+            record.sessions.push({
+              channel: record.openSession.channel,
+              start: record.openSession.start,
+              end: ev.timestamp,
+              minutes: mins,
+              status: 'complete'
+            });
+            record.totalMinutes += mins;
+            record.openSession = null;
+          } else {
+            // 入室ログなしの退出（コピー範囲前から通話中）
+            let mins = 0;
+            if (includeOrphanLeave && ev.timestamp >= startCutoffTime) {
+              mins = Math.max(0, Math.round((ev.timestamp - startCutoffTime) / 60000));
+              record.totalMinutes += mins;
+            }
+            record.sessions.push({
+              channel: ev.channel,
+              start: includeOrphanLeave ? startCutoffTime : null,
+              end: ev.timestamp,
+              minutes: mins,
+              status: 'orphan_leave'
+            });
+            warnings.push({
+              type: 'orphan_leave',
+              user: ev.user,
+              channel: ev.channel,
+              time: `${ev.dateKey} ${ev.timeStr}`,
+              countedMinutes: mins,
+              included: includeOrphanLeave
+            });
           }
         }
-      }
+      });
 
-      // 退出ログがないまま残っている人は、その範囲の最終ログ時刻まで加算
-      for (const [key, start] of activeJoin.entries()) {
-        const [user] = key.split("__");
-        totals.set(user, (totals.get(user) || 0) + Math.max(0, lastTime - start));
-        unclosedUsers.add(user);
-      }
+      // ループ終了後、まだ退出していない（通話中）セッションを処理
+      userMap.forEach(record => {
+        if (record.openSession) {
+          let mins = 0;
+          if (includeOngoing && endCutoffTime >= record.openSession.start) {
+            mins = Math.max(0, Math.round((endCutoffTime - record.openSession.start) / 60000));
+            record.totalMinutes += mins;
+          }
+          record.sessions.push({
+            channel: record.openSession.channel,
+            start: record.openSession.start,
+            end: includeOngoing ? endCutoffTime : null,
+            minutes: mins,
+            status: 'ongoing'
+          });
+          warnings.push({
+            type: 'ongoing',
+            user: record.name,
+            channel: record.openSession.channel,
+            time: `${formatDateKey(record.openSession.start)} ${formatTimeStr(record.openSession.start)}`,
+            countedMinutes: mins,
+            included: includeOngoing
+          });
+          record.openSession = null;
+        }
+      });
 
-      const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1]);
+      // ランキング順にソート（滞在時間降順 -> 入室回数降順）
+      const rankedUsers = Array.from(userMap.values()).sort((a, b) => {
+        if (b.totalMinutes !== a.totalMinutes) return b.totalMinutes - a.totalMinutes;
+        return b.joinCount - a.joinCount;
+      });
 
-      const rowsHtml = ranked.map(([user, ms], idx) => {
-        const mark = unclosedUsers.has(user) ? ` <span style="color:#f5d68a;font-size:11px;">(退出ログなし)</span>` : "";
+      lastAggregatedUsers = rankedUsers;
+      lastSummaryMetadata = {
+        dateLabel: selectedDateFilter === 'ALL' ? '全期間' : selectedDateFilter,
+        channelLabel: selectedChannel === 'ALL' ? '全チャンネル' : selectedChannel
+      };
+
+      renderDashboard(rankedUsers, warnings);
+    }
+
+    // ==========================================
+    // UI レンダリング
+    // ==========================================
+    function updateFilterControls(dates, channels) {
+      // 日付ピル更新
+      const dateContainer = document.getElementById('dateFilterPills');
+      let pillsHtml = `<span class="text-xs font-semibold text-discord-muted shrink-0"><i class="fa-regular fa-calendar mr-1"></i>日付:</span>`;
+
+      const isAllActive = selectedDateFilter === 'ALL';
+      pillsHtml += `
+        <button onclick="setDateFilter('ALL')"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 transition-all ${isAllActive ? 'bg-discord-blurple text-white shadow-sm' : 'bg-discord-card text-discord-muted hover:text-white'}">
+          すべての日付
+        </button>`;
+
+      dates.forEach(d => {
+        const active = selectedDateFilter === d;
+        pillsHtml += `
+          <button onclick="setDateFilter('${d}')"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 transition-all ${active ? 'bg-discord-blurple text-white shadow-sm' : 'bg-discord-card text-discord-muted hover:text-white'}">
+            ${d}
+          </button>`;
+      });
+      dateContainer.innerHTML = pillsHtml;
+
+      // チャンネルセレクト更新（選択状態を維持）
+      const channelSelect = document.getElementById('channelFilter');
+      const currentVal = channelSelect.value;
+      let optionsHtml = `<option value="ALL">すべてのチャンネル</option>`;
+      channels.forEach(ch => {
+        optionsHtml += `<option value="${escapeHtml(ch)}" ${currentVal === ch ? 'selected' : ''}>🔊 ${escapeHtml(ch)}</option>`;
+      });
+      channelSelect.innerHTML = optionsHtml;
+    }
+
+    function setDateFilter(dateKey) {
+      selectedDateFilter = dateKey;
+      processLogs();
+    }
+
+    function renderEmptyState() {
+      document.getElementById('emptyState').classList.remove('hidden');
+      document.getElementById('leaderboardList').classList.add('hidden');
+      document.getElementById('warningSection').classList.add('hidden');
+      document.getElementById('copySummaryBtn').disabled = true;
+
+      document.getElementById('kpiTotalTime').textContent = '0分';
+      document.getElementById('kpiTotalMinutesSub').textContent = '累計 0 分';
+      document.getElementById('kpiUserCount').textContent = '0人';
+      document.getElementById('kpiTopUser').textContent = '-';
+      document.getElementById('kpiTopUserTime').textContent = '-';
+      document.getElementById('kpiSessionCount').textContent = '0回';
+    }
+
+    function renderDashboard(users, warnings) {
+      document.getElementById('emptyState').classList.add('hidden');
+      const listEl = document.getElementById('leaderboardList');
+      listEl.classList.remove('hidden');
+      document.getElementById('copySummaryBtn').disabled = users.length === 0;
+
+      // KPI計算
+      const totalMinutesAll = users.reduce((sum, u) => sum + u.totalMinutes, 0);
+      const totalSessionsAll = users.reduce((sum, u) => sum + u.sessions.length, 0);
+      const topUser = users[0];
+
+      document.getElementById('kpiTotalTime').textContent = formatDuration(totalMinutesAll);
+      document.getElementById('kpiTotalMinutesSub').textContent = `累計 ${totalMinutesAll.toLocaleString()} 分`;
+      document.getElementById('kpiUserCount').textContent = `${users.length}人`;
+      document.getElementById('kpiTopUser').textContent = topUser ? topUser.name : '-';
+      document.getElementById('kpiTopUserTime').textContent = topUser ? formatDuration(topUser.totalMinutes) : '-';
+      document.getElementById('kpiSessionCount').textContent = `${totalSessionsAll}回`;
+
+      const maxMinutes = topUser && topUser.totalMinutes > 0 ? topUser.totalMinutes : 1;
+
+      // ランキング行の生成
+      listEl.innerHTML = users.map((user, idx) => {
+        const rank = idx + 1;
+        const pct = user.totalMinutes > 0 ? Math.max(4, Math.round((user.totalMinutes / maxMinutes) * 100)) : 0;
+        const avgMins = user.sessions.length > 0 ? Math.round(user.totalMinutes / user.sessions.length) : 0;
+        const avatarColor = getAvatarColor(user.name);
+        const initials = getInitials(user.name);
+
+        // ステータスバッジ確認
+        const hasOrphan = user.sessions.some(s => s.status === 'orphan_leave');
+        const hasOngoing = user.sessions.some(s => s.status === 'ongoing');
+
+        let rankBadge = `<span class="w-7 h-7 rounded-lg bg-discord-card text-discord-muted font-bold text-xs flex items-center justify-center shrink-0">${rank}</span>`;
+        if (rank === 1) {
+          rankBadge = `<span class="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-400 border border-amber-500/40 font-bold text-xs flex items-center justify-center shrink-0"><i class="fa-solid fa-crown"></i></span>`;
+        } else if (rank === 2) {
+          rankBadge = `<span class="w-7 h-7 rounded-lg bg-slate-400/20 text-slate-300 border border-slate-400/40 font-bold text-xs flex items-center justify-center shrink-0">2</span>`;
+        } else if (rank === 3) {
+          rankBadge = `<span class="w-7 h-7 rounded-lg bg-orange-600/20 text-orange-400 border border-orange-600/40 font-bold text-xs flex items-center justify-center shrink-0">3</span>`;
+        }
+
         return `
-          <tr>
-            <td>${idx + 1}位</td>
-            <td><strong>${escapeHtml(user)}</strong>${mark}</td>
-            <td class="time-badge">${formatDuration(ms)}</td>
-          </tr>
+          <div onclick="openUserModal('${escapeAttr(user.name)}')"
+            class="p-4 sm:px-5 hover:bg-discord-hover/70 transition-colors cursor-pointer group">
+            <div class="flex items-center justify-between gap-3 mb-2">
+              <div class="flex items-center space-x-3 min-w-0">
+                ${rankBadge}
+                <div class="w-9 h-9 rounded-full ${avatarColor} flex items-center justify-center text-white font-bold text-xs shrink-0 shadow">
+                  ${escapeHtml(initials)}
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center space-x-2">
+                    <span class="font-bold text-sm text-white truncate group-hover:text-discord-blurple transition-colors">
+                      ${escapeHtml(user.name)}
+                    </span>
+                    ${hasOngoing ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-discord-green/20 text-discord-green border border-discord-green/30 shrink-0">通話中</span>` : ''}
+                    ${hasOrphan ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-discord-yellow/20 text-discord-yellow border border-discord-yellow/30 shrink-0">範囲前入室</span>` : ''}
+                  </div>
+                  <div class="text-[11px] text-discord-muted flex items-center space-x-2 mt-0.5">
+                    <span>セッション: ${user.sessions.length}回</span>
+                    <span>•</span>
+                    <span>平均: ${formatDuration(avgMins)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="text-right shrink-0">
+                <div class="text-sm sm:text-base font-bold text-white">
+                  ${user.totalMinutes === 0 ? '<span class="text-discord-muted">1分未満 (0分)</span>' : formatDuration(user.totalMinutes)}
+                </div>
+                <div class="text-[11px] text-discord-muted">${user.totalMinutes} 分</div>
+              </div>
+            </div>
+
+            <!-- プログレスバー -->
+            <div class="w-full h-2 bg-discord-input rounded-full overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-discord-blurple to-indigo-400 rounded-full transition-all duration-500"
+                style="width: ${pct}%"></div>
+            </div>
+          </div>
         `;
-      }).join("");
+      }).join('');
 
-      const warnHtml = unclosedUsers.size > 0
-        ? `<div class="warn">※ 退出ログがなかったメンバー（${[...unclosedUsers].map(escapeHtml).join("、")}）は、最後のログ時刻まで参加していたとして計算しています。</div>`
-        : "";
-
-      resultArea.innerHTML = `
-        <table>
-          <thead>
-            <tr>
-              <th style="width:60px;">順位</th>
-              <th>メンバー</th>
-              <th>合計滞在時間</th>
-            </tr>
-          </thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
-        ${warnHtml}
-      `;
-
-      const titleDate = selectedDate === "ALL" ? "全期間" : selectedDate;
-      const titleCh = selectedCh === "ALL" ? "" : `（${selectedCh}）`;
-      latestDiscordText =
-        `**VC滞在時間まとめ（${titleDate}${titleCh}）**\n` +
-        ranked.map(([user, ms], i) => `${i + 1}. ${user}：${formatDuration(ms)}`).join("\n");
-    }
-
-    function escapeHtml(s) {
-      return s.replace(/[&<>"']/g, c => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[c]));
-    }
-
-    document.getElementById("calcBtn").addEventListener("click", render);
-    dateFilter.addEventListener("change", render);
-    channelFilter.addEventListener("change", render);
-
-    document.getElementById("sampleBtn").addEventListener("click", () => {
-      logInput.value = SAMPLE_LOG;
-      render();
-    });
-
-    document.getElementById("clearBtn").addEventListener("click", () => {
-      logInput.value = "";
-      render();
-    });
-
-    document.getElementById("copyResultBtn").addEventListener("click", async () => {
-      if (!latestDiscordText) {
-        showToast("コピーする結果がありません");
-        return;
+      // 注意ログセクションの更新
+      const warningSection = document.getElementById('warningSection');
+      const warningList = document.getElementById('warningList');
+      if (warnings.length > 0) {
+        warningSection.classList.remove('hidden');
+        document.getElementById('warningCountBadge').textContent = `${warnings.length}件`;
+        warningList.innerHTML = warnings.map(w => {
+          if (w.type === 'orphan_leave') {
+            return `
+              <div class="bg-discord-card rounded-lg px-3 py-2 border border-discord-border flex items-center justify-between gap-2 text-xs">
+                <div class="flex items-center space-x-2 min-w-0">
+                  <span class="text-discord-yellow shrink-0"><i class="fa-solid fa-arrow-right-from-bracket"></i></span>
+                  <span class="font-semibold text-white truncate">${escapeHtml(w.user)}</span>
+                  <span class="text-discord-muted truncate">が ${escapeHtml(w.channel)} から退出 (${w.time}) ※入室ログなし</span>
+                </div>
+                <span class="shrink-0 font-semibold ${w.included ? 'text-discord-green' : 'text-discord-muted'}">
+                  ${w.included ? `+${formatDuration(w.countedMinutes)} 加算中` : '0分として処理'}
+                </span>
+              </div>
+            `;
+          } else {
+            return `
+              <div class="bg-discord-card rounded-lg px-3 py-2 border border-discord-border flex items-center justify-between gap-2 text-xs">
+                <div class="flex items-center space-x-2 min-w-0">
+                  <span class="text-discord-green shrink-0"><i class="fa-solid fa-microphone-lines"></i></span>
+                  <span class="font-semibold text-white truncate">${escapeHtml(w.user)}</span>
+                  <span class="text-discord-muted truncate">が ${escapeHtml(w.channel)} に参加中 (${w.time}〜) ※退出ログなし</span>
+                </div>
+                <span class="shrink-0 font-semibold ${w.included ? 'text-discord-green' : 'text-discord-muted'}">
+                  ${w.included ? `+${formatDuration(w.countedMinutes)} 加算中` : '0分として処理'}
+                </span>
+              </div>
+            `;
+          }
+        }).join('');
+      } else {
+        warningSection.classList.add('hidden');
       }
-      await navigator.clipboard.writeText(latestDiscordText);
-      showToast("Discord用にコピーしました！");
-    });
+    }
 
-    // 最初はサンプルを入れてすぐ動かせる状態にする
-    logInput.value = SAMPLE_LOG;
-    render();
+    // ==========================================
+    // 詳細モーダル表示
+    // ==========================================
+    function openUserModal(userName) {
+      const user = lastAggregatedUsers.find(u => u.name === userName);
+      if (!user) return;
+
+      const avatar = document.getElementById('modalAvatar');
+      avatar.className = `w-9 h-9 rounded-full ${getAvatarColor(user.name)} flex items-center justify-center font-bold text-white text-sm`;
+      avatar.textContent = getInitials(user.name);
+
+      document.getElementById('modalUserName').textContent = user.name;
+      document.getElementById('modalUserSummary').textContent = `合計 ${formatDuration(user.totalMinutes)} (${user.totalMinutes}分) / ${user.sessions.length}セッション`;
+
+      const body = document.getElementById('modalTimelineBody');
+      body.innerHTML = user.sessions.map((s, i) => {
+        const startText = s.start ? `${formatDateKey(s.start)} ${formatTimeStr(s.start)}` : '不明（対象範囲前に入室）';
+        const endText = s.end ? `${formatDateKey(s.end)} ${formatTimeStr(s.end)}` : '現在も通話中';
+
+        let badge = '';
+        if (s.status === 'orphan_leave') {
+          badge = `<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-discord-yellow/20 text-discord-yellow">入室ログなし</span>`;
+        } else if (s.status === 'ongoing') {
+          badge = `<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-discord-green/20 text-discord-green">退出ログなし（通話中）</span>`;
+        }
+
+        return `
+          <div class="bg-discord-card rounded-xl p-3.5 border border-discord-border space-y-2">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center space-x-2">
+                <span class="text-xs font-bold text-discord-blurple">#${i + 1}</span>
+                <span class="text-xs font-semibold text-white"><i class="fa-solid fa-volume-high text-discord-muted mr-1"></i>${escapeHtml(s.channel)}</span>
+                ${badge}
+              </div>
+              <span class="text-xs font-bold text-white bg-discord-input px-2.5 py-1 rounded-md border border-discord-border">
+                ${s.minutes === 0 ? '1分未満 (0分)' : formatDuration(s.minutes)}
+              </span>
+            </div>
+            <div class="text-xs text-discord-muted flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 pt-1 border-t border-discord-border/60">
+              <span><i class="fa-solid fa-right-to-bracket text-discord-green mr-1.5"></i>${startText}</span>
+              <span class="hidden sm:inline">→</span>
+              <span><i class="fa-solid fa-right-from-bracket text-discord-red mr-1.5"></i>${endText}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const modal = document.getElementById('detailModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeDetailModal() {
+      const modal = document.getElementById('detailModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function closeModalOnBackdrop(e) {
+      if (e.target.id === 'detailModal') {
+        closeDetailModal();
+      }
+    }
+
+    // ==========================================
+    // Discord共有用テキストコピー
+    // ==========================================
+    function copyDiscordSummary() {
+      if (!lastAggregatedUsers || lastAggregatedUsers.length === 0) return;
+
+      const { dateLabel, channelLabel } = lastSummaryMetadata;
+      const totalMins = lastAggregatedUsers.reduce((acc, u) => acc + u.totalMinutes, 0);
+
+      let text = `📊 **通話滞在時間レポート**（${dateLabel} / ${channelLabel}）\n`;
+      text += `⏱️ 累計通話時間: **${formatDuration(totalMins)}**（参加: ${lastAggregatedUsers.length}名）\n`;
+      text += `────────────────────\n`;
+
+      lastAggregatedUsers.forEach((u, idx) => {
+        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
+        const timeStr = u.totalMinutes === 0 ? '1分未満' : formatDuration(u.totalMinutes);
+        text += `${medal} **${u.name}** ： ${timeStr}（${u.sessions.length}回）\n`;
+      });
+
+      // iFrame環境でも確実に動作するexecCommandフォールバックを使用
+      const tempTextarea = document.createElement('textarea');
+      tempTextarea.value = text;
+      tempTextarea.style.position = 'fixed';
+      tempTextarea.style.left = '-9999px';
+      document.body.appendChild(tempTextarea);
+      tempTextarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Discord貼り付け用の集計結果をコピーしました！');
+      } catch (err) {
+        showToast('コピーに失敗しました');
+      }
+      document.body.removeChild(tempTextarea);
+    }
+
+    // ==========================================
+    // ユーティリティ関数
+    // ==========================================
+    function formatDuration(totalMinutes) {
+      if (totalMinutes <= 0) return '0分';
+      const hours = Math.floor(totalMinutes / 60);
+      const mins = totalMinutes % 60;
+      if (hours === 0) return `${mins}分`;
+      if (mins === 0) return `${hours}時間`;
+      return `${hours}時間 ${mins}分`;
+    }
+
+    function formatDateKey(dateObj) {
+      return `${dateObj.getFullYear()}年${dateObj.getMonth() + 1}月${dateObj.getDate()}日`;
+    }
+
+    function formatTimeStr(dateObj) {
+      const hh = String(dateObj.getHours()).padStart(2, '0');
+      const mm = String(dateObj.getMinutes()).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+
+    function getAvatarColor(name) {
+      const colors = [
+        'bg-indigo-500', 'bg-emerald-500', 'bg-amber-500',
+        'bg-rose-500', 'bg-sky-500', 'bg-purple-500', 'bg-teal-500'
+      ];
+      let hash = 0;
+      for (let i = 0; i < name.length; i++) {
+        hash = name.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      return colors[Math.abs(hash) % colors.length];
+    }
+
+    function getInitials(name) {
+      const parts = name.trim().split(/\s+/);
+      if (parts.length >= 2) {
+        return (parts[0][0] + parts[1][0]).toUpperCase();
+      }
+      return name.slice(0, 2).toUpperCase();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return String(str).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
+    let toastTimeout;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = message;
+      toast.classList.remove('toast-enter');
+      toast.classList.add('toast-active');
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.remove('toast-active');
+        toast.classList.add('toast-enter');
+      }, 2800);
+    }
   </script>
 </body>
 </html>
