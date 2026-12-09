@@ -137,7 +137,7 @@
           </div>
 
           <textarea id="logInput" rows="11"
-            placeholder="DiscordのVCManagerチャンネルからコピーしたテキストをここにそのまま貼り付けてください...&#10;&#10;例：&#10;JJ Souza が メイン通話 に参加しました！ 2026年12月9日 水曜日 22:52&#10;JJ Souza が メイン通話 から退出しました。 2026年12月9日 水曜日 22:54"
+            placeholder="DiscordのVCManagerチャンネルからコピーしたテキストや、エクスポートしたログをここにそのまま貼り付けてください...&#10;&#10;例1（通常コピペ）:&#10;JJ Souza が メイン通話 に参加しました！ 2026年12月9日 水曜日 22:52&#10;&#10;例2（エクスポート形式）:&#10;[2026/07/14 21:36] VCManager#5421&#10;ぐさばーんS が メイン通話 に参加しました！ 2026年7月14日 21:36:37"
             class="w-full bg-discord-input text-discord-text placeholder-discord-muted/60 text-xs sm:text-sm rounded-lg p-3.5 border border-discord-border focus:outline-none focus:border-discord-blurple focus:ring-1 focus:ring-discord-blurple transition-all font-mono leading-relaxed resize-y"></textarea>
 
           <div class="mt-3 flex items-center justify-between text-xs text-discord-muted">
@@ -361,34 +361,58 @@
     let lastAggregatedUsers = [];
     let lastSummaryMetadata = null;
 
-    // ユーザーのサンプルデータ（提示されたログ＋動作確認しやすい複数セッション）
+    // サンプルデータ（通常コピペ形式＋秒付きエクスポート形式の両方を含む）
     const SAMPLE_LOG = `VCManager
 アプリ
  — 
 昨日 22:52
 JJ Souza が メイン通話 に参加しました！ 2026年12月9日 水曜日 22:52
-
 Silva Santos Jr. が メイン通話 から退出しました。 2026年12月9日 水曜日 22:52
-
 JJ Souza が メイン通話 から退出しました。 2026年12月9日 水曜日 22:54
-
 獅子王司 が メイン通話 から退出しました。 2026年12月9日 水曜日 22:55
-
 石神千空 が メイン通話 から退出しました。 2026年12月9日 水曜日 22:55
 
-VCManager
-アプリ
- — 
-今日 19:10
-石神千空 が メイン通話 に参加しました！ 2026年12月10日 木曜日 19:10
-獅子王司 が メイン通話 に参加しました！ 2026年12月10日 木曜日 19:25
-JJ Souza が 作業部屋 に参加しました！ 2026年12月10日 木曜日 19:40
-獅子王司 が メイン通話 から 作業部屋 に移動しました。 2026年12月10日 木曜日 20:15
-Silva Santos Jr. が メイン通話 に参加しました！ 2026年12月10日 木曜日 20:30
-JJ Souza が 作業部屋 から退出しました。 2026年12月10日 木曜日 21:05
-石神千空 が メイン通話 から退出しました。 2026年12月10日 木曜日 21:30
-獅子王司 が 作業部屋 から退出しました。 2026年12月10日 木曜日 21:45
-Silva Santos Jr. が メイン通話 から退出しました。 2026年12月10日 木曜日 22:10`;
+[2026/07/14 21:36] VCManager#5421
+ぐさばーんS が メイン通話 に参加しました！ 2026年7月14日 21:36:37
+
+[2026/07/14 21:37] VCManager#5421
+西ノ宮宗以 が メイン通話 に参加しました！ 2026年7月14日 21:37:11
+
+[2026/07/14 21:39] VCManager#5421
+らもえら が メイン通話 に参加しました！ 2026年7月14日 21:39:15
+
+[2026/07/14 21:39] VCManager#5421
+Aoi が メイン通話 に参加しました！ 2026年7月14日 21:39:35
+
+[2026/07/14 21:52] VCManager#5421
+Aoi が メイン通話 から退出しました。 2026年7月14日 21:52:52
+
+[2026/07/14 22:33] VCManager#5421
+らもえら が メイン通話 から退出しました。 2026年7月14日 22:33:25
+
+[2026/07/14 22:33] VCManager#5421
+ぐさばーんS が メイン通話 から退出しました。 2026年7月14日 22:33:27
+
+[2026/07/14 22:33] VCManager#5421
+西ノ宮宗以 が メイン通話 から退出しました。 2026年7月14日 22:33:49
+
+[2026/07/15 18:10] VCManager#5421
+Aoi が メイン通話 に参加しました！ 2026年7月15日 18:10:34
+
+[2026/07/15 18:10] VCManager#5421
+okka が メイン通話 に参加しました！ 2026年7月15日 18:10:41
+
+[2026/07/15 18:10] VCManager#5421
+okka が メイン通話 から退出しました。 2026年7月15日 18:10:43
+
+[2026/07/15 18:10] VCManager#5421
+okka が メイン通話 に参加しました！ 2026年7月15日 18:10:44
+
+[2026/07/15 18:10] VCManager#5421
+okka が メイン通話 から退出しました。 2026年7月15日 18:10:45
+
+[2026/07/15 18:10] VCManager#5421
+okka が メイン通話 に参加しました！ 2026年7月15日 18:10:46`;
 
     // ==========================================
     // 初期化 ＆ イベントリスナー
@@ -441,52 +465,61 @@ Silva Santos Jr. が メイン通話 から退出しました。 2026年12月10�
       const lines = rawText.split(/\r?\n/);
       const events = [];
 
+      // 日時部分の共通パターン:
+      // 「2026年12月9日 水曜日 22:52」 と 「2026年7月14日 21:36:37」 の両方に対応
+      const dateTimePattern = '(\\d{4})年(\\d{1,2})月(\\d{1,2})日\\s+(?:[日月火水木金土]曜日\\s+)?(\\d{1,2}):(\\d{2})(?::(\\d{2}))?';
+
       // パターン1: 参加
-      // 例: JJ Souza が メイン通話 に参加しました！ 2026年12月9日 水曜日 22:52
-      const joinRegex = /^(.+?)\s+が\s+(.+?)\s+に参加しました！\s+(\d{4})年(\d{1,2})月(\d{1,2})日\s+.+?\s+(\d{1,2}):(\d{2})/;
+      const joinRegex = new RegExp(`^(.+?)\\s+が\\s+(.+?)\\s+に参加しました！\\s+${dateTimePattern}`);
 
       // パターン2: 退出
-      // 例: Silva Santos Jr. が メイン通話 から退出しました。 2026年12月9日 水曜日 22:52
-      const leaveRegex = /^(.+?)\s+が\s+(.+?)\s+から退出しました。\s+(\d{4})年(\d{1,2})月(\d{1,2})日\s+.+?\s+(\d{1,2}):(\d{2})/;
+      const leaveRegex = new RegExp(`^(.+?)\\s+が\\s+(.+?)\\s+から退出しました。\\s+${dateTimePattern}`);
 
       // パターン3: チャンネル移動
-      // 例: 獅子王司 が メイン通話 から 作業部屋 に移動しました。 2026年12月10日 木曜日 20:15
-      const moveRegex = /^(.+?)\s+が\s+(.+?)\s+から\s+(.+?)\s+に移動しました。\s+(\d{4})年(\d{1,2})月(\d{1,2})日\s+.+?\s+(\d{1,2}):(\d{2})/;
+      const moveRegex = new RegExp(`^(.+?)\\s+が\\s+(.+?)\\s+から\\s+(.+?)\\s+に移動しました。\\s+${dateTimePattern}`);
+
+      // エクスポートヘッダー行の無視用パターン: 例 [2026/07/14 21:36] VCManager#5421
+      const exportHeaderRegex = /^\[\d{4}\/\d{2}\/\d{2}\s+\d{2}:\d{2}\]\s+VCManager(?:#\d+)?$/;
 
       lines.forEach((rawLine, index) => {
         const line = rawLine.trim();
-        if (!line) return;
+        if (!line || exportHeaderRegex.test(line)) return;
 
         let match;
         if ((match = line.match(joinRegex))) {
-          const [, user, channel, y, m, d, hh, mm] = match;
-          const dateObj = new Date(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), 0);
+          const [, user, channel, y, m, d, hh, mm, ss] = match;
+          const hasSeconds = ss !== undefined;
+          const dateObj = new Date(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), hasSeconds ? Number(ss) : 0);
           events.push({
             type: 'JOIN',
             user: user.trim(),
             channel: channel.trim(),
             timestamp: dateObj,
+            hasSeconds,
             dateKey: formatDateKey(dateObj),
-            timeStr: formatTimeStr(dateObj),
+            timeStr: formatTimeStr(dateObj, hasSeconds),
             lineIndex: index
           });
         } else if ((match = line.match(leaveRegex))) {
-          const [, user, channel, y, m, d, hh, mm] = match;
-          const dateObj = new Date(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), 0);
+          const [, user, channel, y, m, d, hh, mm, ss] = match;
+          const hasSeconds = ss !== undefined;
+          const dateObj = new Date(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), hasSeconds ? Number(ss) : 0);
           events.push({
             type: 'LEAVE',
             user: user.trim(),
             channel: channel.trim(),
             timestamp: dateObj,
+            hasSeconds,
             dateKey: formatDateKey(dateObj),
-            timeStr: formatTimeStr(dateObj),
+            timeStr: formatTimeStr(dateObj, hasSeconds),
             lineIndex: index
           });
         } else if ((match = line.match(moveRegex))) {
-          const [, user, fromChannel, toChannel, y, m, d, hh, mm] = match;
-          const dateObj = new Date(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), 0);
+          const [, user, fromChannel, toChannel, y, m, d, hh, mm, ss] = match;
+          const hasSeconds = ss !== undefined;
+          const dateObj = new Date(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), hasSeconds ? Number(ss) : 0);
           const dateKey = formatDateKey(dateObj);
-          const timeStr = formatTimeStr(dateObj);
+          const timeStr = formatTimeStr(dateObj, hasSeconds);
 
           // 移動は「旧チャンネル退出」＋「新チャンネル参加」として処理
           events.push({
@@ -494,6 +527,7 @@ Silva Santos Jr. が メイン通話 から退出しました。 2026年12月10�
             user: user.trim(),
             channel: fromChannel.trim(),
             timestamp: dateObj,
+            hasSeconds,
             dateKey,
             timeStr,
             isMove: true,
@@ -504,6 +538,7 @@ Silva Santos Jr. が メイン通話 から退出しました。 2026年12月10�
             user: user.trim(),
             channel: toChannel.trim(),
             timestamp: dateObj,
+            hasSeconds,
             dateKey,
             timeStr,
             isMove: true,
@@ -560,30 +595,42 @@ Silva Santos Jr. が メイン通話 から退出しました。 2026年12月10�
       }
 
       // 基準時刻の取得
-      const earliestTimestamp = filteredEvents[0].timestamp;
-      const latestTimestamp = filteredEvents[filteredEvents.length - 1].timestamp;
+      const earliestEvent = filteredEvents[0];
+      const latestEvent = filteredEvents[filteredEvents.length - 1];
+      const earliestTimestamp = earliestEvent.timestamp;
+      const latestTimestamp = latestEvent.timestamp;
 
       const includeOngoing = document.getElementById('includeOngoingToggle').checked;
       const endCutoffMode = document.getElementById('endCutoffMode').value;
       let endCutoffTime = latestTimestamp;
+      let endHasSeconds = latestEvent.hasSeconds;
       if (endCutoffMode === 'now') {
         endCutoffTime = new Date();
+        endHasSeconds = true;
       } else if (endCutoffMode === 'custom') {
         const customVal = document.getElementById('customEndTime').value;
-        if (customVal) endCutoffTime = new Date(customVal);
+        if (customVal) {
+          endCutoffTime = new Date(customVal);
+          endHasSeconds = false;
+        }
       }
 
       const includeOrphanLeave = document.getElementById('includeOrphanLeaveToggle').checked;
       const startCutoffMode = document.getElementById('startCutoffMode').value;
       let startCutoffTime = earliestTimestamp;
+      let startHasSeconds = earliestEvent.hasSeconds;
       if (startCutoffMode === 'day_start') {
         startCutoffTime = new Date(earliestTimestamp.getFullYear(), earliestTimestamp.getMonth(), earliestTimestamp.getDate(), 0, 0, 0);
+        startHasSeconds = false;
       } else if (startCutoffMode === 'custom') {
         const customVal = document.getElementById('customStartTime').value;
-        if (customVal) startCutoffTime = new Date(customVal);
+        if (customVal) {
+          startCutoffTime = new Date(customVal);
+          startHasSeconds = false;
+        }
       }
 
-      // ユーザーごとにセッションを構築
+      // ユーザーごとにセッションを構築（秒単位で計算）
       const userMap = new Map();
       const warnings = [];
 
@@ -591,7 +638,7 @@ Silva Santos Jr. が メイン通話 から退出しました。 2026年12月10�
         if (!userMap.has(userName)) {
           userMap.set(userName, {
             name: userName,
-            totalMinutes: 0,
+            totalSeconds: 0,
             joinCount: 0,
             sessions: [],
             openSession: null
@@ -606,46 +653,53 @@ Silva Santos Jr. が メイン通話 から退出しました。 2026年12月10�
         if (ev.type === 'JOIN') {
           // 既に未終了のセッションがある場合は一旦閉じる
           if (record.openSession) {
-            const mins = Math.max(0, Math.round((ev.timestamp - record.openSession.start) / 60000));
+            const secs = Math.max(0, Math.round((ev.timestamp - record.openSession.start) / 1000));
             record.sessions.push({
               channel: record.openSession.channel,
               start: record.openSession.start,
+              startHasSeconds: record.openSession.hasSeconds,
               end: ev.timestamp,
-              minutes: mins,
+              endHasSeconds: ev.hasSeconds,
+              seconds: secs,
               status: 'auto_closed'
             });
-            record.totalMinutes += mins;
+            record.totalSeconds += secs;
           }
           record.openSession = {
             channel: ev.channel,
-            start: ev.timestamp
+            start: ev.timestamp,
+            hasSeconds: ev.hasSeconds
           };
           record.joinCount += 1;
 
         } else if (ev.type === 'LEAVE') {
           if (record.openSession) {
-            const mins = Math.max(0, Math.round((ev.timestamp - record.openSession.start) / 60000));
+            const secs = Math.max(0, Math.round((ev.timestamp - record.openSession.start) / 1000));
             record.sessions.push({
               channel: record.openSession.channel,
               start: record.openSession.start,
+              startHasSeconds: record.openSession.hasSeconds,
               end: ev.timestamp,
-              minutes: mins,
+              endHasSeconds: ev.hasSeconds,
+              seconds: secs,
               status: 'complete'
             });
-            record.totalMinutes += mins;
+            record.totalSeconds += secs;
             record.openSession = null;
           } else {
             // 入室ログなしの退出（コピー範囲前から通話中）
-            let mins = 0;
+            let secs = 0;
             if (includeOrphanLeave && ev.timestamp >= startCutoffTime) {
-              mins = Math.max(0, Math.round((ev.timestamp - startCutoffTime) / 60000));
-              record.totalMinutes += mins;
+              secs = Math.max(0, Math.round((ev.timestamp - startCutoffTime) / 1000));
+              record.totalSeconds += secs;
             }
             record.sessions.push({
               channel: ev.channel,
               start: includeOrphanLeave ? startCutoffTime : null,
+              startHasSeconds: startHasSeconds,
               end: ev.timestamp,
-              minutes: mins,
+              endHasSeconds: ev.hasSeconds,
+              seconds: secs,
               status: 'orphan_leave'
             });
             warnings.push({
@@ -653,7 +707,7 @@ Silva Santos Jr. が メイン通話 から退出しました。 2026年12月10�
               user: ev.user,
               channel: ev.channel,
               time: `${ev.dateKey} ${ev.timeStr}`,
-              countedMinutes: mins,
+              countedSeconds: secs,
               included: includeOrphanLeave
             });
           }
@@ -663,33 +717,35 @@ Silva Santos Jr. が メイン通話 から退出しました。 2026年12月10�
       // ループ終了後、まだ退出していない（通話中）セッションを処理
       userMap.forEach(record => {
         if (record.openSession) {
-          let mins = 0;
+          let secs = 0;
           if (includeOngoing && endCutoffTime >= record.openSession.start) {
-            mins = Math.max(0, Math.round((endCutoffTime - record.openSession.start) / 60000));
-            record.totalMinutes += mins;
+            secs = Math.max(0, Math.round((endCutoffTime - record.openSession.start) / 1000));
+            record.totalSeconds += secs;
           }
           record.sessions.push({
             channel: record.openSession.channel,
             start: record.openSession.start,
+            startHasSeconds: record.openSession.hasSeconds,
             end: includeOngoing ? endCutoffTime : null,
-            minutes: mins,
+            endHasSeconds: endHasSeconds,
+            seconds: secs,
             status: 'ongoing'
           });
           warnings.push({
             type: 'ongoing',
             user: record.name,
             channel: record.openSession.channel,
-            time: `${formatDateKey(record.openSession.start)} ${formatTimeStr(record.openSession.start)}`,
-            countedMinutes: mins,
+            time: `${formatDateKey(record.openSession.start)} ${formatTimeStr(record.openSession.start, record.openSession.hasSeconds)}`,
+            countedSeconds: secs,
             included: includeOngoing
           });
           record.openSession = null;
         }
       });
 
-      // ランキング順にソート（滞在時間降順 -> 入室回数降順）
+      // ランキング順にソート（滞在秒数降順 -> 入室回数降順）
       const rankedUsers = Array.from(userMap.values()).sort((a, b) => {
-        if (b.totalMinutes !== a.totalMinutes) return b.totalMinutes - a.totalMinutes;
+        if (b.totalSeconds !== a.totalSeconds) return b.totalSeconds - a.totalSeconds;
         return b.joinCount - a.joinCount;
       });
 
@@ -762,25 +818,26 @@ Silva Santos Jr. が メイン通話 から退出しました。 2026年12月10�
       listEl.classList.remove('hidden');
       document.getElementById('copySummaryBtn').disabled = users.length === 0;
 
-      // KPI計算
-      const totalMinutesAll = users.reduce((sum, u) => sum + u.totalMinutes, 0);
+      // KPI計算（秒ベース）
+      const totalSecondsAll = users.reduce((sum, u) => sum + u.totalSeconds, 0);
+      const totalMinutesAll = Math.floor(totalSecondsAll / 60);
       const totalSessionsAll = users.reduce((sum, u) => sum + u.sessions.length, 0);
       const topUser = users[0];
 
-      document.getElementById('kpiTotalTime').textContent = formatDuration(totalMinutesAll);
-      document.getElementById('kpiTotalMinutesSub').textContent = `累計 ${totalMinutesAll.toLocaleString()} 分`;
+      document.getElementById('kpiTotalTime').textContent = formatDuration(totalSecondsAll);
+      document.getElementById('kpiTotalMinutesSub').textContent = `累計約 ${totalMinutesAll.toLocaleString()} 分`;
       document.getElementById('kpiUserCount').textContent = `${users.length}人`;
       document.getElementById('kpiTopUser').textContent = topUser ? topUser.name : '-';
-      document.getElementById('kpiTopUserTime').textContent = topUser ? formatDuration(topUser.totalMinutes) : '-';
+      document.getElementById('kpiTopUserTime').textContent = topUser ? formatDuration(topUser.totalSeconds) : '-';
       document.getElementById('kpiSessionCount').textContent = `${totalSessionsAll}回`;
 
-      const maxMinutes = topUser && topUser.totalMinutes > 0 ? topUser.totalMinutes : 1;
+      const maxSeconds = topUser && topUser.totalSeconds > 0 ? topUser.totalSeconds : 1;
 
       // ランキング行の生成
       listEl.innerHTML = users.map((user, idx) => {
         const rank = idx + 1;
-        const pct = user.totalMinutes > 0 ? Math.max(4, Math.round((user.totalMinutes / maxMinutes) * 100)) : 0;
-        const avgMins = user.sessions.length > 0 ? Math.round(user.totalMinutes / user.sessions.length) : 0;
+        const pct = user.totalSeconds > 0 ? Math.max(4, Math.round((user.totalSeconds / maxSeconds) * 100)) : 0;
+        const avgSecs = user.sessions.length > 0 ? Math.round(user.totalSeconds / user.sessions.length) : 0;
         const avatarColor = getAvatarColor(user.name);
         const initials = getInitials(user.name);
 
@@ -796,6 +853,12 @@ Silva Santos Jr. が メイン通話 から退出しました。 2026年12月10�
         } else if (rank === 3) {
           rankBadge = `<span class="w-7 h-7 rounded-lg bg-orange-600/20 text-orange-400 border border-orange-600/40 font-bold text-xs flex items-center justify-center shrink-0">3</span>`;
         }
+
+        const totalMinsFloor = Math.floor(user.totalSeconds / 60);
+        const remSecs = user.totalSeconds % 60;
+        const subText = remSecs > 0
+          ? `累計 ${totalMinsFloor}分 ${remSecs}秒`
+          : `累計 ${totalMinsFloor} 分`;
 
         return `
           <div onclick="openUserModal('${escapeAttr(user.name)}')"
@@ -817,16 +880,16 @@ Silva Santos Jr. が メイン通話 から退出しました。 2026年12月10�
                   <div class="text-[11px] text-discord-muted flex items-center space-x-2 mt-0.5">
                     <span>セッション: ${user.sessions.length}回</span>
                     <span>•</span>
-                    <span>平均: ${formatDuration(avgMins)}</span>
+                    <span>平均: ${formatDuration(avgSecs)}</span>
                   </div>
                 </div>
               </div>
 
               <div class="text-right shrink-0">
                 <div class="text-sm sm:text-base font-bold text-white">
-                  ${user.totalMinutes === 0 ? '<span class="text-discord-muted">1分未満 (0分)</span>' : formatDuration(user.totalMinutes)}
+                  ${user.totalSeconds === 0 ? '<span class="text-discord-muted">0秒</span>' : formatDuration(user.totalSeconds)}
                 </div>
-                <div class="text-[11px] text-discord-muted">${user.totalMinutes} 分</div>
+                <div class="text-[11px] text-discord-muted">${subText}</div>
               </div>
             </div>
 
@@ -855,7 +918,7 @@ Silva Santos Jr. が メイン通話 から退出しました。 2026年12月10�
                   <span class="text-discord-muted truncate">が ${escapeHtml(w.channel)} から退出 (${w.time}) ※入室ログなし</span>
                 </div>
                 <span class="shrink-0 font-semibold ${w.included ? 'text-discord-green' : 'text-discord-muted'}">
-                  ${w.included ? `+${formatDuration(w.countedMinutes)} 加算中` : '0分として処理'}
+                  ${w.included ? `+${formatDuration(w.countedSeconds)} 加算中` : '0秒として処理'}
                 </span>
               </div>
             `;
@@ -868,7 +931,7 @@ Silva Santos Jr. が メイン通話 から退出しました。 2026年12月10�
                   <span class="text-discord-muted truncate">が ${escapeHtml(w.channel)} に参加中 (${w.time}〜) ※退出ログなし</span>
                 </div>
                 <span class="shrink-0 font-semibold ${w.included ? 'text-discord-green' : 'text-discord-muted'}">
-                  ${w.included ? `+${formatDuration(w.countedMinutes)} 加算中` : '0分として処理'}
+                  ${w.included ? `+${formatDuration(w.countedSeconds)} 加算中` : '0秒として処理'}
                 </span>
               </div>
             `;
@@ -891,12 +954,12 @@ Silva Santos Jr. が メイン通話 から退出しました。 2026年12月10�
       avatar.textContent = getInitials(user.name);
 
       document.getElementById('modalUserName').textContent = user.name;
-      document.getElementById('modalUserSummary').textContent = `合計 ${formatDuration(user.totalMinutes)} (${user.totalMinutes}分) / ${user.sessions.length}セッション`;
+      document.getElementById('modalUserSummary').textContent = `合計 ${formatDuration(user.totalSeconds)} / ${user.sessions.length}セッション`;
 
       const body = document.getElementById('modalTimelineBody');
       body.innerHTML = user.sessions.map((s, i) => {
-        const startText = s.start ? `${formatDateKey(s.start)} ${formatTimeStr(s.start)}` : '不明（対象範囲前に入室）';
-        const endText = s.end ? `${formatDateKey(s.end)} ${formatTimeStr(s.end)}` : '現在も通話中';
+        const startText = s.start ? `${formatDateKey(s.start)} ${formatTimeStr(s.start, s.startHasSeconds)}` : '不明（対象範囲前に入室）';
+        const endText = s.end ? `${formatDateKey(s.end)} ${formatTimeStr(s.end, s.endHasSeconds)}` : '現在も通話中';
 
         let badge = '';
         if (s.status === 'orphan_leave') {
@@ -914,7 +977,7 @@ Silva Santos Jr. が メイン通話 から退出しました。 2026年12月10�
                 ${badge}
               </div>
               <span class="text-xs font-bold text-white bg-discord-input px-2.5 py-1 rounded-md border border-discord-border">
-                ${s.minutes === 0 ? '1分未満 (0分)' : formatDuration(s.minutes)}
+                ${formatDuration(s.seconds)}
               </span>
             </div>
             <div class="text-xs text-discord-muted flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 pt-1 border-t border-discord-border/60">
@@ -950,15 +1013,15 @@ Silva Santos Jr. が メイン通話 から退出しました。 2026年12月10�
       if (!lastAggregatedUsers || lastAggregatedUsers.length === 0) return;
 
       const { dateLabel, channelLabel } = lastSummaryMetadata;
-      const totalMins = lastAggregatedUsers.reduce((acc, u) => acc + u.totalMinutes, 0);
+      const totalSecs = lastAggregatedUsers.reduce((acc, u) => acc + u.totalSeconds, 0);
 
       let text = `📊 **通話滞在時間レポート**（${dateLabel} / ${channelLabel}）\n`;
-      text += `⏱️ 累計通話時間: **${formatDuration(totalMins)}**（参加: ${lastAggregatedUsers.length}名）\n`;
+      text += `⏱️ 累計通話時間: **${formatDuration(totalSecs)}**（参加: ${lastAggregatedUsers.length}名）\n`;
       text += `────────────────────\n`;
 
       lastAggregatedUsers.forEach((u, idx) => {
         const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
-        const timeStr = u.totalMinutes === 0 ? '1分未満' : formatDuration(u.totalMinutes);
+        const timeStr = formatDuration(u.totalSeconds);
         text += `${medal} **${u.name}** ： ${timeStr}（${u.sessions.length}回）\n`;
       });
 
@@ -981,23 +1044,30 @@ Silva Santos Jr. が メイン通話 から退出しました。 2026年12月10�
     // ==========================================
     // ユーティリティ関数
     // ==========================================
-    function formatDuration(totalMinutes) {
-      if (totalMinutes <= 0) return '0分';
-      const hours = Math.floor(totalMinutes / 60);
-      const mins = totalMinutes % 60;
-      if (hours === 0) return `${mins}分`;
-      if (mins === 0) return `${hours}時間`;
-      return `${hours}時間 ${mins}分`;
+    function formatDuration(totalSeconds) {
+      if (totalSeconds <= 0) return '0秒';
+      const hours = Math.floor(totalSeconds / 3600);
+      const mins = Math.floor((totalSeconds % 3600) / 60);
+      const secs = totalSeconds % 60;
+
+      const parts = [];
+      if (hours > 0) parts.push(`${hours}時間`);
+      if (mins > 0) parts.push(`${mins}分`);
+      if (secs > 0) parts.push(`${secs}秒`);
+
+      return parts.length > 0 ? parts.join(' ') : '0秒';
     }
 
     function formatDateKey(dateObj) {
       return `${dateObj.getFullYear()}年${dateObj.getMonth() + 1}月${dateObj.getDate()}日`;
     }
 
-    function formatTimeStr(dateObj) {
+    function formatTimeStr(dateObj, includeSeconds = false) {
       const hh = String(dateObj.getHours()).padStart(2, '0');
       const mm = String(dateObj.getMinutes()).padStart(2, '0');
-      return `${hh}:${mm}`;
+      if (!includeSeconds) return `${hh}:${mm}`;
+      const ss = String(dateObj.getSeconds()).padStart(2, '0');
+      return `${hh}:${mm}:${ss}`;
     }
 
     function getAvatarColor(name) {
